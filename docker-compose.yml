@@ -1,0 +1,77 @@
+version: '3.8'
+
+services:
+  # PostgreSQL 数据库
+  postgres:
+    image: postgres:15-alpine
+    container_name: cloudpoints-postgres-dev
+    environment:
+      POSTGRES_DB: cloudpoints_mall
+      POSTGRES_USER: cloudpoints
+      POSTGRES_PASSWORD: cloudpoints_password_2024
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cloudpoints -d cloudpoints_mall"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - cloudpoints-network
+
+  # Redis 缓存
+  redis:
+    image: redis:7-alpine
+    container_name: cloudpoints-redis-dev
+    command: redis-server --requirepass redis_password_2024
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - cloudpoints-network
+
+  # Adminer 数据库管理工具
+  adminer:
+    image: adminer:latest
+    container_name: cloudpoints-adminer-dev
+    ports:
+      - "8080:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+    depends_on:
+      - postgres
+    networks:
+      - cloudpoints-network
+
+  # Redis Commander (Redis 管理工具)
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: cloudpoints-redis-commander-dev
+    ports:
+      - "8081:8081"
+    environment:
+      REDIS_HOSTS: local:redis:6379:0:redis_password_2024
+    depends_on:
+      - redis
+    networks:
+      - cloudpoints-network
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  cloudpoints-network:
+    driver: bridge

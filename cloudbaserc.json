@@ -1,0 +1,146 @@
+{
+  "envId": "yunshu-20251121-5gxvpzz4fc2a24d7",
+  "framework": {
+    "name": "cloudpoints-mall",
+    "plugins": {
+      "run": {
+        "name": "@cloudbase/framework-plugin-run",
+        "inputs": {
+          "servicePath": "./",
+          "runtime": "container",
+          "buildCommand": "echo 'Using Docker build'",
+          "services": [
+            {
+              "name": "postgres",
+              "path": "./database",
+              "port": 5432,
+              "cpu": 0.5,
+              "mem": 1,
+              "minReplicas": 1,
+              "maxReplicas": 1,
+              "dockerfile": "Dockerfile.cloudbase",
+              "volumeMounts": [
+                {
+                  "name": "postgres-data",
+                  "mountPath": "/var/lib/postgresql/data",
+                  "size": "20Gi"
+                }
+              ],
+              "envVariables": {
+                "POSTGRES_DB": "cloudpoints_mall",
+                "POSTGRES_USER": "cloudpoints",
+                "POSTGRES_PASSWORD": "cloudpoints_password_2024"
+              },
+              "healthCheck": {
+                "path": "/",
+                "port": 5432,
+                "initialDelaySeconds": 30,
+                "periodSeconds": 10
+              }
+            },
+            {
+              "name": "redis",
+              "path": "./redis",
+              "port": 6379,
+              "cpu": 0.25,
+              "mem": 0.5,
+              "minReplicas": 1,
+              "maxReplicas": 1,
+              "dockerfile": "Dockerfile.cloudbase",
+              "volumeMounts": [
+                {
+                  "name": "redis-data",
+                  "mountPath": "/data",
+                  "size": "5Gi"
+                }
+              ],
+              "envVariables": {
+                "REDIS_PASSWORD": "redis_password_2024"
+              },
+              "healthCheck": {
+                "path": "/",
+                "port": 6379,
+                "initialDelaySeconds": 10,
+                "periodSeconds": 5
+              }
+            },
+            {
+              "name": "backend",
+              "path": "./server",
+              "port": 3001,
+              "cpu": 0.5,
+              "mem": 1,
+              "minReplicas": 1,
+              "maxReplicas": 5,
+              "dockerfile": "Dockerfile.cloudbase",
+              "envVariables": {
+                "NODE_ENV": "production",
+                "DATABASE_URL": "postgresql://cloudpoints:cloudpoints_password_2024@postgres:5432/cloudpoints_mall",
+                "REDIS_URL": "redis://:redis_password_2024@redis:6379",
+                "JWT_SECRET": "cloudbase_jwt_secret_2024",
+                "CORS_ORIGIN": "https://yunshu-20251121-5gxvpzz4fc2a24d7-1356235803.tcloudbaseapp.com"
+              },
+              "healthCheck": {
+                "path": "/health",
+                "port": 3001,
+                "initialDelaySeconds": 30,
+                "periodSeconds": 10
+              },
+              "dependsOn": ["postgres", "redis"]
+            },
+            {
+              "name": "frontend",
+              "path": "./client",
+              "port": 3000,
+              "cpu": 0.25,
+              "mem": 0.5,
+              "minReplicas": 1,
+              "maxReplicas": 3,
+              "dockerfile": "Dockerfile.cloudbase",
+              "envVariables": {
+                "NODE_ENV": "production",
+                "VITE_API_URL": "https://yunshu-20251121-5gxvpzz4fc2a24d7-1356235803.tcloudbaseapp.com/api",
+                "VITE_WS_URL": "wss://yunshu-20251121-5gxvpzz4fc2a24d7-1356235803.tcloudbaseapp.com"
+              },
+              "healthCheck": {
+                "path": "/health",
+                "port": 3000,
+                "initialDelaySeconds": 20,
+                "periodSeconds": 10
+              },
+              "dependsOn": ["backend"]
+            },
+            {
+              "name": "nginx",
+              "path": "./nginx",
+              "port": 80,
+              "cpu": 0.25,
+              "mem": 0.25,
+              "minReplicas": 1,
+              "maxReplicas": 2,
+              "dockerfile": "Dockerfile.cloudbase",
+              "healthCheck": {
+                "path": "/health",
+                "port": 80,
+                "initialDelaySeconds": 10,
+                "periodSeconds": 5
+              },
+              "dependsOn": ["frontend", "backend"]
+            }
+          ]
+        }
+      },
+      "hosting": {
+        "name": "@cloudbase/framework-plugin-website",
+        "inputs": {
+          "buildCommand": "cd client && npm run build",
+          "outputPath": "./client/dist",
+          "cloudPath": "/static",
+          "cdn": true,
+          "domain": "cdn-yunshu-20251121-5gxvpzz4fc2a24d7.tcloudbaseapp.com"
+        }
+      }
+    }
+  },
+  "region": "ap-shanghai"
+}

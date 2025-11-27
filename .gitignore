@@ -1,0 +1,18 @@
+node_modules
+dist
+.DS_Store
+server/public
+vite.config.ts.*
+*.tar.gz
+.env
+uploads/
+
+# 敏感配置信息
+平台配置信息/
+.config/
+**/配置密钥信息
+**/服务配置详情.md
+**/*secret*
+**/*key*
+**/*token*
+**/semgrep_rules.json

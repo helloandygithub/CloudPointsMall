@@ -1,0 +1,134 @@
+通过对项目需求的深入分析，该平台核心业务逻辑包含**用户体系、补贴活动体系（赚积分）、积分商城体系（花积分）**三大板块。
+以下是基于核心业务流程梳理出的详细数据模型设计。
+1. 实体关系图 (ER) 核心逻辑概述
+用户 (User) 是核心主体。
+用户 参与 活动 (Activity) 产生 补贴申请记录 (SubsidyApplication)。
+管理员 审核申请记录，审核通过后，系统向用户 积分流水 (PointLog) 写入记录，并增加用户余额。
+用户 消耗积分兑换 商品 (Product) 产生 兑换订单 (ExchangeOrder)。
+用户 需要管理 收货地址 (UserAddress) 用于接收实物奖品。
+2. 详细数据模型设计
+A. 用户与基础模块
+1. 用户表 (users)
+存储用户的基本信息及积分余额。
+id (PK): 用户ID
+username: 用户名/手机号 (唯一)
+password: 密码 (加密)
+nickname: 昵称
+avatar: 头像URL
+point_balance: 当前积分余额 (核心字段)
+status: 状态 (正常/禁用)
+created_at: 注册时间
+2. 收货地址表 (user_addresses)
+用户兑换实物商品时的收货信息。
+id (PK): 地址ID
+user_id (FK): 关联用户
+receiver_name: 收货人姓名
+receiver_phone: 收货人电话
+province: 省
+city: 市
+district: 区
+detail_address: 详细地址
+is_default: 是否默认地址
+3. 积分流水/钱包记录表 (point_logs)
+记录积分的每一笔变动，用于对账和展示。
+id (PK): 记录ID
+user_id (FK): 关联用户
+type: 变动类型 (1: 活动获取, 2: 商城消费, 3: 系统调整/退还)
+amount: 变动数量 (正数为增加，负数为减少)
+balance_snapshot: 变动后余额快照
+related_id: 关联ID (根据类型关联 application_id 或 order_id)
+description: 描述 (如：“参与阿里云双11活动获得补贴”)
+created_at: 变动时间
+B. 补贴活动模块 (赚积分)
+4. 活动配置表 (activities)
+管理员后台发布的各种补贴任务。
+id (PK): 活动ID
+title: 活动标题 (如“腾讯云双11上云补贴”)
+cover_image: 封面图/Banner
+description: 活动规则详情 (富文本)
+type: 活动类型 (1: 链接下单类 [国补上云], 2: 晒单截图类 [晒单领积分])
+target_url: 跳转链接 (仅类型1需要，存放官方专属补贴链接)
+reward_points: 预计补贴积分数值 (或者是一个范围描述)
+start_time: 开始时间
+end_time: 结束时间
+status: 状态 (未开始/进行中/已结束/下架)
+sort: 排序权重
+5. 补贴申请/晒单记录表 (subsidy_applications)
+用户提交的审核单，核心业务表。
+id (PK): 申请ID
+user_id (FK): 申请人
+activity_id (FK): 参与的活动
+activity_type: 冗余字段，方便查询 (1: 下单, 2: 晒单)
+external_order_no: 外部订单号 (类型1必填，用户填写的厂商订单号，需唯一索引防止重复提交)
+proof_images: 凭证截图 (类型2必填，JSON格式存储图片URL数组)
+status: 审核状态 (0: 待审核, 1: 已通过, 2: 已驳回)
+granted_points: 实际发放积分 (审核通过时由管理员确认最终数值)
+audit_remark: 审核备注 (驳回原因或通过备注)
+audit_time: 审核时间
+auditor_id: 审核管理员ID
+created_at: 提交时间
+C. 积分商城模块 (花积分)
+6. 商品表 (products)
+积分商城可兑换的物品。
+id (PK): 商品ID
+name: 商品名称
+category_id: 分类ID (关联分类表)
+main_image: 主图
+detail_images: 详情图 (JSON)
+price_points: 兑换所需积分
+stock: 库存数量
+type: 商品属性 (1: 实物 [手机/电脑/打印机], 2: 虚拟 [京东卡/云产品代金券])
+description: 商品详情
+status: 上架状态
+created_at: 创建时间
+7. 商品分类表 (categories)
+用于筛选商品（如：云产品、数码设备、办公用品）。
+id (PK): 分类ID
+name: 分类名称
+sort: 排序
+8. 兑换订单表 (exchange_orders)
+用户消耗积分兑换商品的记录。
+id (PK): 订单ID
+order_sn: 平台订单号 (唯一生成)
+user_id (FK): 用户
+product_id (FK): 商品ID
+product_name: 商品名称快照
+product_image: 商品图片快照
+point_cost: 消耗积分
+quantity: 数量
+status: 订单状态 (0: 待发货, 1: 已发货, 2: 已完成, 3: 异常/已取消)
+delivery_type: 发货类型 (1: 快递物流, 2: 虚拟卡密/自动发货)
+shipping_info: 收货信息快照 (JSON，包含姓名、电话、地址)
+logistics_company: 物流公司 (发货后填)
+logistics_no: 快递单号 (发货后填)
+remark: 用户备注
+created_at: 下单时间
+D. 运营与系统模块
+9. 轮播图/广告位表 (banners)
+首页顶部展示。
+id (PK): ID
+image_url: 图片地址
+link_url: 跳转链接 (可跳活动详情或外部链接)
+sort: 排序
+status: 状态
+10. 管理员表 (admins)
+后台管理人员。
+id (PK): ID
+username: 账号
+password: 密码
+role: 角色 (超级管理员/运营/财务)
+3. 关键业务流程数据流转说明
+活动1（国补上云）流程：
+用户在 activities 表中找到活动，点击跳转。
+用户下单后，在平台填写订单号。
+数据写入 subsidy_applications 表，字段 external_order_no 存订单号，status 为待审核。
+管理员后台核实该订单号是否有效。
+审核通过 -> 更新 subsidy_applications 状态 -> 在 point_logs 增加记录 -> 更新 users 表 point_balance。
+活动2（晒单）流程：
+用户上传图片。
+数据写入 subsidy_applications 表，字段 proof_images 存图片路径。
+后续审核流程同上。
+积分兑换流程：
+用户发起兑换，系统检查 users 表积分是否充足。
+扣除积分 -> 写入 point_logs (支出) -> 更新 users 余额 -> 减少 products 库存 -> 创建 exchange_orders。
+管理员后台看到待发货订单 -> 填写 logistics_no -> 更新订单状态为已发货。

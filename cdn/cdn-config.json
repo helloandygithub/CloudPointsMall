@@ -1,0 +1,109 @@
+{
+  "domain": "cdn-yunshu-20251121-5gxvpzz4fc2a24d7.tcloudbaseapp.com",
+  "origin": {
+    "type": "cloudbase",
+    "serverName": "yunshu-20251121-5gxvpzz4fc2a24d7-1356235803.tcloudbaseapp.com",
+    "protocol": "https",
+    "port": 443
+  },
+  "cache": {
+    "rules": [
+      {
+        "type": "file",
+        "value": ".(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot|webp|avif)",
+        "ttl": 2592000,
+        "comment": "静态资源缓存30天"
+      },
+      {
+        "type": "file", 
+        "value": ".html",
+        "ttl": 7200,
+        "comment": "HTML文件缓存2小时"
+      },
+      {
+        "type": "directory",
+        "value": "/api/",
+        "ttl": 0,
+        "comment": "API接口不缓存"
+      },
+      {
+        "type": "directory",
+        "value": "/socket.io/",
+        "ttl": 0,
+        "comment": "WebSocket不缓存"
+      }
+    ]
+  },
+  "compression": {
+    "enabled": true,
+    "types": [
+      "text/html",
+      "text/css", 
+      "text/javascript",
+      "application/javascript",
+      "application/json",
+      "text/xml",
+      "application/xml",
+      "image/svg+xml"
+    ],
+    "algorithms": ["gzip", "brotli"]
+  },
+  "https": {
+    "enabled": true,
+    "forceRedirect": true,
+    "hsts": {
+      "enabled": true,
+      "maxAge": 31536000,
+      "includeSubdomains": true
+    }
+  },
+  "headers": {
+    "customHeaders": [
+      {
+        "name": "X-Frame-Options",
+        "value": "SAMEORIGIN"
+      },
+      {
+        "name": "X-Content-Type-Options", 
+        "value": "nosniff"
+      },
+      {
+        "name": "X-XSS-Protection",
+        "value": "1; mode=block"
+      },
+      {
+        "name": "Referrer-Policy",
+        "value": "strict-origin-when-cross-origin"
+      }
+    ]
+  },
+  "optimization": {
+    "imageOptimization": {
+      "enabled": true,
+      "formats": ["webp", "avif"],
+      "quality": 85
+    },
+    "minification": {
+      "html": true,
+      "css": true,
+      "js": true
+    }
+  },
+  "access": {
+    "refererWhitelist": [
+      "yunshu-20251121-5gxvpzz4fc2a24d7-1356235803.tcloudbaseapp.com",
+      "cdn-yunshu-20251121-5gxvpzz4fc2a24d7.tcloudbaseapp.com"
+    ],
+    "ipBlacklist": [],
+    "geoBlocking": {
+      "enabled": false,
+      "allowedCountries": ["CN"]
+    }
+  },
+  "monitoring": {
+    "realTimeLog": true,
+    "accessLog": true,
+    "errorLog": true,
+    "performanceMetrics": true
+  }
+}

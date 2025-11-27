@@ -1,0 +1,151 @@
+以下是详细的需求分析及对应的数据模型设计（SQL风格描述）。
+一、 核心业务流程分析
+用户体系：
+核心是手机号唯一性。
+包含验证码逻辑。
+账户包含积分资产。
+赚积分（补贴系统）：
+类型A（晒单）：输入是图片（账单截图），输出是积分，需人工审核。
+类型B（国补上云）：输入是外部订单号，输出是积分，需人工审核。
+抽象来看，这都是“用户提交凭证 -> 管理员审核 -> 发放积分”的过程。
+花积分（商城系统）：
+特殊流程：下单后不是直接发货，而是先经过“人工审核”。
+交付区分：
+实物 -> 需收货地址 -> 快递发货。
+虚拟 -> 需邮箱/手机 -> 邮件/短信交付。
+完结凭证：后台需要上传“交付凭证”来确认订单完成。
+客服：
+通常建议接入第三方客服系统（如网易七鱼、智齿等），若需自建简易版，需设计消息表。
+二、 详细数据模型设计
+1. 用户与鉴权模块
+1.1 用户表 (users)
+存储用户基础信息和核心资产。
+id (PK): 用户ID
+mobile: 手机号 (唯一索引)
+password: 登录密码 (加密存储)
+nickname: 昵称
+avatar: 头像
+email: 邮箱 (用于接收虚拟商品)
+point_balance: 当前积分余额 (核心字段，默认0)
+status: 账号状态 (正常/禁用)
+created_at: 注册时间
+1.2 短信验证码记录表 (sms_logs)
+用于注册和短信登录的验证。
+id (PK)
+mobile: 接收手机号
+code: 验证码
+type: 场景 (1:注册, 2:登录)
+is_used: 是否已使用
+expire_at: 过期时间
+1.3 用户收货地址表 (user_addresses)
+用于实物商品的配送。
+id (PK)
+user_id (FK): 关联用户
+receiver_name: 收货人
+receiver_phone: 联系电话
+region: 省市区信息
+detail_address: 详细地址
+is_default: 是否默认
+2. 补贴/赚积分模块
+为了扩展性，建议将“晒单”和“国补”统一管理，通过配置区分。
+2.1 补贴活动配置表 (activities)
+管理员在后台配置活动信息。
+id (PK)
+title: 活动名称 (如“阿里云国补”、“双11晒单”)
+type: 活动类型 (1: 链接跟单类/国补, 2: 晒单截图类)
+banner_img: 活动入口图
+jump_url: 跳转链接 (类型1专用，跳转厂商官网)
+guide_text: 操作指引/规则
+reward_points: 预计奖励积分
+status: 上架状态 (进行中/已结束)
+sort: 排序权重
+2.2 补贴申请记录表 (subsidy_applications)
+用户提交的各种申请，后台审核的核心表。
+id (PK)
+user_id (FK): 申请用户
+activity_id (FK): 参与的活动
+activity_type: 类型快照 (1:国补, 2:晒单)
+external_order_no: 外部订单号 (类型1必填，需唯一性检查，防止重复提交)
+proof_imgs: 凭证图片 (类型2必填，JSON数组存储图片URL)
+status: 审核状态 (0:待审核, 1:已通过, 2:已驳回)
+audit_points: 最终核发积分 (审核通过时由管理员填入)
+audit_remark: 审核备注/驳回原因
+audit_time: 审核时间
+created_at: 提交时间
+2.3 积分变动流水表 (point_logs)
+记录每一笔积分的增加或减少，用于对账和用户查看。
+id (PK)
+user_id (FK)
+type: 变动类型 (1: 补贴发放, 2: 商城兑换, 3: 系统调整)
+amount: 变动数值 (正数/负数)
+balance_snapshot: 变动后余额
+relation_id: 关联ID (关联 subsidy_applications.id 或 exchange_orders.id)
+remark: 文案描述 (如“国补活动审核通过奖励”)
+created_at: 发生时间
+3. 积分商城/花积分模块
+3.1 商品表 (products)
+id (PK)
+name: 商品名称
+main_image: 主图
+type: 商品属性 (1:实物商品, 2:虚拟商品)
+price_points: 兑换所需积分
+stock: 库存
+description: 商品详情
+is_shelf: 上下架状态
+created_at: 创建时间
+3.2 兑换订单表 (exchange_orders)
+记录用户的兑换请求及后续交付流程。
+id (PK)
+order_sn: 内部订单号 (唯一)
+user_id (FK): 用户
+product_id (FK): 兑换商品
+product_name: 商品名称快照
+product_type: 商品类型快照 (实物/虚拟)
+point_cost: 消耗积分
+status: 订单状态 (0:待审核, 1:待发货, 2:已发货/已交付, 3:已完成, 4:审核驳回)
+delivery_info: 交付信息快照 (JSON格式)
+实物存：{姓名, 电话, 地址}
+虚拟存：{接收邮箱, 接收手机号}
+logistics_info: 发货信息 (管理员填写)
+实物存：快递公司, 单号
+虚拟存：卡密信息 或 "已发送邮件"
+delivery_proof: 交付凭证 (需求点5：后台提交交付凭证，存图片URL或文本备注)
+admin_remark: 管理员内部备注
+audit_time: 审核通过时间
+delivery_time: 发货/交付时间
+created_at: 下单时间
+4. 系统与客服模块
+4.1 在线客服消息表 (chat_messages)
+如果项目决定自建简单的客服系统，需使用此表；若接第三方，此表可省略。
+id (PK)
+session_id: 会话ID (可以用 user_id 标识)
+sender_type: 发送者 (1: 用户, 2: 客服)
+content: 消息内容
+msg_type: 消息类型 (文本/图片)
+is_read: 是否已读
+created_at: 发送时间
+4.2 管理员表 (admins)
+id (PK)
+username: 账号
+password: 密码
+role: 角色 (超级管理员/审核员/财务)
+三、 关键状态流转说明 (State Machine)
+为了确保开发逻辑清晰，以下是两个核心流程的状态定义：
+1. 补贴申请状态 (subsidy_applications.status)
+0 (待审核): 用户刚提交，等待管理员处理。
+1 (已通过): 管理员审核无误，系统触发 point_logs 增加积分，更新用户余额。
+2 (已驳回): 资料不全或订单号无效，流程结束，用户可重新提交。
+2. 商城订单状态 (exchange_orders.status)
+0 (待审核): 用户扣除积分下单，等待管理员确认库存或资格。
+1 (待发货): 审核通过，进入发货队列。
+2 (已发货/已交付):
+实物：管理员填写快递单号。
+虚拟：管理员发送邮件/短信。
+此状态下，管理员需上传 delivery_proof (交付凭证)。
+3 (已完成): 管理员确认交付成功，或用户点击确认收货。
+4 (审核驳回): 管理员拒绝兑换，系统自动触发积分退回逻辑。
+四、 总结
+这个数据模型方案涵盖了您提出的所有核心需求：
+通过 users 和 sms_logs 解决注册登录。
+通过 activities 表的 type 字段区分“国补”和“晒单”，并通过统一的 subsidy_applications 表处理不同的输入（订单号 vs 图片）。
+通过 products 的 type 字段区分实物和虚拟，并在 exchange_orders 中通过 delivery_info 和 delivery_proof 完美闭环交付流程（含审核、发货、凭证）。

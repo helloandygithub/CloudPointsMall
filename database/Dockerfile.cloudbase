@@ -1,0 +1,29 @@
+# CloudBase 云托管 PostgreSQL Dockerfile
+FROM postgres:15-alpine
+
+# 设置环境变量
+ENV POSTGRES_DB=cloudpoints_mall
+ENV POSTGRES_USER=cloudpoints
+ENV POSTGRES_PASSWORD=cloudpoints_password_2024
+ENV PGDATA=/var/lib/postgresql/data/pgdata
+
+# 复制初始化脚本
+COPY init.sql /docker-entrypoint-initdb.d/
+
+# 复制 PostgreSQL 配置
+COPY postgresql.conf /etc/postgresql/postgresql.conf
+COPY pg_hba.conf /etc/postgresql/pg_hba.conf
+
+# 创建数据目录
+RUN mkdir -p /var/lib/postgresql/data/pgdata && \
+    chown -R postgres:postgres /var/lib/postgresql/data
+
+# 暴露端口
+EXPOSE 5432
+
+# 健康检查
+HEALTHCHECK --interval=10s --timeout=5s --retries=5 \
+  CMD pg_isready -U $POSTGRES_USER -d $POSTGRES_DB
+
+# 启动 PostgreSQL
+CMD ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]

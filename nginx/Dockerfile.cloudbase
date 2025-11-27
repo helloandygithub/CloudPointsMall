@@ -1,0 +1,29 @@
+# CloudBase 云托管 Nginx Dockerfile
+FROM nginx:alpine
+
+# 复制 Nginx 配置
+COPY nginx.cloudbase.conf /etc/nginx/nginx.conf
+
+# 创建非 root 用户
+RUN addgroup -g 1001 -S nginx-user && \
+    adduser -S nginx-user -u 1001 -G nginx-user
+
+# 设置权限
+RUN chown -R nginx-user:nginx-user /var/cache/nginx && \
+    chown -R nginx-user:nginx-user /var/log/nginx && \
+    chown -R nginx-user:nginx-user /etc/nginx/conf.d && \
+    touch /var/run/nginx.pid && \
+    chown -R nginx-user:nginx-user /var/run/nginx.pid
+
+# 切换到非 root 用户
+USER nginx-user
+
+# 暴露端口
+EXPOSE 80
+
+# 健康检查
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://localhost:80/health || exit 1
+
+# 启动 Nginx
+CMD ["nginx", "-g", "daemon off;"]
